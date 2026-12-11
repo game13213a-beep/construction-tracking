@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  h1, h2, h3, .font-heading {
+    font-family: 'Prompt', 'Sarabun', sans-serif;
+  }
+}
+
+/* Official Thai Government Document (ระเบียบสำนักนายกรัฐมนตรีว่าด้วยงานสารบรรณ) */
+.official-doc {
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', serif;
+  color: #000000;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.official-doc-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm 20mm 20mm 28mm;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.official-indent {
+  text-indent: 2.5cm;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-page {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    width: 210mm !important;
+    min-height: 296mm !important;
+    page-break-after: always;
+  }
+
+  .print-page:last-child {
+    page-break-after: auto;
+  }
+
+  .official-doc {
+    font-size: 15.5pt !important;
+    line-height: 1.48 !important;
+  }
+}
