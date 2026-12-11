@@ -131,6 +131,7 @@ export async function parseContractorPlanFile(file: File): Promise<ImportedPlanD
   let projectTitle = '';
   let contractStart = '';
   let contractEnd = '';
+  let currentCategory = 'งานทั่วไป';
   const tasks: BoqItem[] = [];
 
   let planProgressRowIdx = -1;
@@ -197,6 +198,12 @@ export async function parseContractorPlanFile(file: File): Promise<ImportedPlanD
       continue;
     }
 
+    // Category / section header row (e.g. "งานถนน", "งานขยายสะพาน กม. 4+086", "ค่าใช้จ่ายพิเศษตามข้อกำหนดฯ")
+    if (amount === 0 && !startIso && !finishIso && taskName.length >= 3) {
+      currentCategory = taskName;
+      continue;
+    }
+
     // Real BOQ task row must have positive amount
     if (amount > 0) {
       const codeStr = colCode !== -1 ? String(row[colCode] ?? '').replace(/\.0$/, '').trim() : '';
@@ -205,6 +212,7 @@ export async function parseContractorPlanFile(file: File): Promise<ImportedPlanD
       tasks.push({
         id: `imp-boq-${r}-${Date.now()}`,
         name: fullName,
+        category: currentCategory,
         amount: Math.round(amount * 100) / 100,
         planStartDate: startIso || undefined,
         planEndDate: finishIso || undefined,

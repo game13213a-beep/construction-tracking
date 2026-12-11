@@ -93,6 +93,7 @@ export const BoqPdfImportModal: React.FC<BoqPdfImportModalProps> = ({
     const boqItems: BoqItem[] = selectedItems.map((c, idx) => ({
       id: `boq-pdf-${Date.now()}-${idx}`,
       name: c.itemCode ? `${c.itemCode} ${c.name}` : c.name,
+      category: c.category || 'งานทั่วไป',
       amount: c.amount,
       quantity: c.quantity ?? undefined,
       unit: c.unit || undefined,

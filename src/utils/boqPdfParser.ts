@@ -6,6 +6,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 export interface ParsedBoqCandidate {
   id: string;
   itemCode: string;
+  category: string;
   name: string;
   unit: string;
   quantity: number | null;
@@ -273,6 +274,7 @@ function parseStructuredBoqLine(
   return {
     id: `pdf-boq-${page}-${lineIdx}-${Date.now()}`,
     itemCode,
+    category: 'งานทั่วไป',
     name,
     unit,
     quantity: Math.round(bestMatch.qtyTok.num! * 100) / 100,
@@ -322,6 +324,7 @@ function parseSimpleSummaryLine(
   return {
     id: `pdf-boq-${page}-${lineIdx}-${Date.now()}`,
     itemCode,
+    category: 'งานทั่วไป',
     name,
     unit: '',
     quantity: null,
@@ -336,14 +339,23 @@ function parseSimpleSummaryLine(
 
 export function parseBoqLines(linesWithPage: { text: string; page: number }[]): ParsedBoqCandidate[] {
   const structuredCandidates: ParsedBoqCandidate[] = [];
+  let currentCategory = 'งานทั่วไป';
 
   for (let i = 0; i < linesWithPage.length; i++) {
     const { text, page } = linesWithPage[i];
     const normalized = normalizeDigits(text).replace(/\s+/g, ' ').trim();
     if (!normalized || isSummaryOrHeaderLine(normalized)) continue;
 
+    // Detect main category heading line like "10 งานผิวทาง", "12 งานระบายน้ำและทางเท้า", "หมวดที่ 1 งานโครงสร้าง"
+    const catMatch = normalized.match(/^(?:(?:หมวด(?:ที่)?\s*)?\d{1,2}\.?\s+)?(งาน[ก-๙a-zA-Z\s/().-]{2,45}|ค่าใช้จ่าย[ก-๙a-zA-Z\s/().-]{2,45})$/);
+    if (catMatch && !/\d{1,3}(?:,\d{3})+/.test(normalized) && !/\s-\s*$/.test(normalized)) {
+      currentCategory = catMatch[1].trim();
+      continue;
+    }
+
     const structured = parseStructuredBoqLine(normalized, page, i);
     if (structured) {
+      structured.category = currentCategory;
       structuredCandidates.push(structured);
     }
   }

@@ -4,6 +4,7 @@ import { daysBetween } from './thaiDate';
 export interface BoqWeekRow {
   id: string;
   name: string;
+  category: string;
   amount: number;
   installmentNo: number;
   weightPercent: number; // สัดส่วนงาน (%)
@@ -102,6 +103,7 @@ export function calculateWeekSummaries(project: ProjectData): WeekSummary[] {
       return {
         id: item.id,
         name: item.name,
+        category: item.category?.trim() || 'งานทั่วไป',
         amount: item.amount,
         installmentNo: item.installmentNo || 1,
         weightPercent,

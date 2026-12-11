@@ -15,6 +15,7 @@ export interface Supervisor {
 export interface BoqItem {
   id: string;
   name: string;
+  category?: string; // หมวดหมู่งานก่อสร้าง เช่น งานถนน, งานระบายน้ำ, งานสะพาน, งานอาคาร
   amount: number; // มูลค่างาน (บาท) -> สัดส่วน % คำนวณอัตโนมัติ
   quantity?: number; // ปริมาณงาน
   unit?: string; // หน่วย เช่น ลบ.ม., ตร.ม., ม., ชุด

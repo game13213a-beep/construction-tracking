@@ -13,13 +13,46 @@ interface ProjectInfoViewProps {
   onChange: (updated: ProjectData) => void;
 }
 
+const DEFAULT_CATEGORIES = [
+  'งานเตรียมพื้นที่และงานดิน',
+  'งานถนน',
+  'งานผิวทาง',
+  'งานระบายน้ำ',
+  'งานสะพาน',
+  'งานไฟฟ้าแสงสว่าง',
+  'งานป้ายจราจรและความปลอดภัย',
+  'งานโครงสร้าง',
+  'งานสถาปัตยกรรม',
+  'งานระบบประปาและสุขาภิบาล',
+  'งานผิวจราจรและคืนสภาพ',
+  'ค่าใช้จ่ายพิเศษตามข้อกำหนดฯ',
+  'งานทั่วไป',
+];
+
 export const ProjectInfoView: React.FC<ProjectInfoViewProps> = ({ project, onChange }) => {
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [instPdfOpen, setInstPdfOpen] = useState(false);
   const [splittingItem, setSplittingItem] = useState<BoqItem | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const duration = getContractDuration(project);
   const totalBoq = project.boqItems.reduce((s, b) => s + (Number(b.amount) || 0), 0);
   const installmentStats = calculateInstallmentProgress(project);
+
+  // Build category summary stats
+  const categoryStats = Array.from(
+    project.boqItems.reduce((map, b) => {
+      const cat = b.category?.trim() || 'งานทั่วไป';
+      const cur = map.get(cat) || { name: cat, count: 0, amount: 0 };
+      cur.count += 1;
+      cur.amount += Number(b.amount) || 0;
+      map.set(cat, cur);
+      return map;
+    }, new Map<string, { name: string; count: number; amount: number }>())
+  ).map(([, v]) => v);
+
+  const allCategorySuggestions = Array.from(
+    new Set([...DEFAULT_CATEGORIES, ...categoryStats.map((c) => c.name)])
+  );
 
   const handleSetInstallmentsCount = (newCount: number) => {
     const clamped = Math.max(1, Math.min(36, newCount || 1));
@@ -126,7 +159,13 @@ export const ProjectInfoView: React.FC<ProjectInfoViewProps> = ({ project, onCha
   const addBoqItem = () => {
     updateField('boqItems', [
       ...project.boqItems,
-      { id: `boq-${Date.now()}`, name: '', amount: 0, installmentNo: 1 },
+      {
+        id: `boq-${Date.now()}`,
+        name: '',
+        category: selectedCategory !== 'ALL' ? selectedCategory : 'งานทั่วไป',
+        amount: 0,
+        installmentNo: 1,
+      },
     ]);
   };
 
@@ -561,13 +600,53 @@ export const ProjectInfoView: React.FC<ProjectInfoViewProps> = ({ project, onCha
               );
             })}
           </div>
+          {/* Category Filter & Subtotal Bar */}
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+            <span className="mr-1 text-xs font-semibold text-slate-500">หมวดหมู่งาน:</span>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('ALL')}
+              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                selectedCategory === 'ALL'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              ทั้งหมด ({project.boqItems.length})
+            </button>
+            {categoryStats.map((cat) => {
+              const active = selectedCategory === cat.name;
+              const pct = totalBoq > 0 ? (cat.amount / totalBoq) * 100 : 0;
+              return (
+                <button
+                  key={cat.name}
+                  type="button"
+                  onClick={() => setSelectedCategory(active ? 'ALL' : cat.name)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'bg-blue-50/70 text-blue-800 hover:bg-blue-100'
+                  }`}
+                >
+                  {cat.name} ({cat.count}) • {formatCurrency(cat.amount)} บ. ({pct.toFixed(1)}%)
+                </button>
+              );
+            })}
+          </div>
         </div>
+
+        <datalist id="boq-category-suggestions">
+          {allCategorySuggestions.map((cat) => (
+            <option key={cat} value={cat} />
+          ))}
+        </datalist>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="w-10 px-2 py-2">ที่</th>
+                <th className="w-44 px-2 py-2">หมวดหมู่งาน</th>
                 <th className="px-2 py-2">รายการงานที่ดำเนินการ</th>
                 <th className="w-24 px-2 py-2 text-right">ปริมาณ</th>
                 <th className="w-16 px-2 py-2 text-center">หน่วย</th>
@@ -579,10 +658,26 @@ export const ProjectInfoView: React.FC<ProjectInfoViewProps> = ({ project, onCha
             </thead>
             <tbody className="divide-y divide-slate-100">
               {project.boqItems.map((item, idx) => {
+                const catName = item.category?.trim() || 'งานทั่วไป';
+                if (selectedCategory !== 'ALL' && catName !== selectedCategory) return null;
                 const weight = totalBoq > 0 ? (item.amount / totalBoq) * 100 : 0;
                 return (
                   <tr key={item.id}>
                     <td className="px-2 py-2 text-slate-500">{idx + 1}</td>
+                    <td className="px-2 py-2">
+                      <input
+                        type="text"
+                        list="boq-category-suggestions"
+                        value={item.category ?? ''}
+                        placeholder="เลือก/พิมพ์หมวดหมู่"
+                        onChange={(e) => {
+                          const next = [...project.boqItems];
+                          next[idx] = { ...item, category: e.target.value };
+                          updateField('boqItems', next);
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-slate-50/70 px-2 py-1.5 text-xs font-semibold text-slate-700"
+                      />
+                    </td>
                     <td className="px-2 py-2">
                       <input
                         type="text"
@@ -689,7 +784,7 @@ export const ProjectInfoView: React.FC<ProjectInfoViewProps> = ({ project, onCha
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
-                <td colSpan={5} className="px-3 py-2.5 text-right text-slate-700">
+                <td colSpan={6} className="px-3 py-2.5 text-right text-slate-700">
                   รวมมูลค่างานทั้งหมด (BOQ)
                 </td>
                 <td className="px-3 py-2.5 text-right text-slate-900">
@@ -702,7 +797,7 @@ export const ProjectInfoView: React.FC<ProjectInfoViewProps> = ({ project, onCha
               </tr>
               {Math.abs(totalBoq - (Number(project.contractAmount) || 0)) > 0.01 && (
                 <tr className="bg-amber-50 text-xs">
-                  <td colSpan={8} className="px-3 py-2.5">
+                  <td colSpan={9} className="px-3 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-amber-900">
                       <span>
                         <strong>หมายเหตุ:</strong> ยอดรวม BOQ ({formatCurrency(totalBoq)} บาท) ต่างจากค่างานตามสัญญาในหัวข้อที่ 2 ({formatCurrency(project.contractAmount)} บาท) อยู่{' '}

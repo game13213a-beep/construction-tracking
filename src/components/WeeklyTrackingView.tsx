@@ -44,6 +44,7 @@ export const WeeklyTrackingView: React.FC<WeeklyTrackingViewProps> = ({ project,
     project.weeks[project.weeks.length - 1]?.id || ''
   );
   const [subTab, setSubTab] = useState<SubTab>('daily');
+  const [boqCatFilter, setBoqCatFilter] = useState<string>('ALL');
   const [useThaiDigits, setUseThaiDigits] = useState<boolean>(true);
   const [docNo, setDocNo] = useState<string>('-');
   const [departmentName, setDepartmentName] = useState<string>('กองช่าง');
@@ -471,6 +472,38 @@ export const WeeklyTrackingView: React.FC<WeeklyTrackingViewProps> = ({ project,
                 <Plus className="h-3.5 w-3.5" /> เพิ่มรายการเครื่องจักร
               </button>
             </div>
+            {/* Category Filter Pills for BOQ Progress */}
+            {Array.from(new Set(summary.boqRows.map((r) => r.category))).length > 1 && (
+              <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-slate-500">กรองหมวดหมู่:</span>
+                <button
+                  type="button"
+                  onClick={() => setBoqCatFilter('ALL')}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                    boqCatFilter === 'ALL'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  ทั้งหมด ({summary.boqRows.length})
+                </button>
+                {Array.from(new Set(summary.boqRows.map((r) => r.category))).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setBoqCatFilter(boqCatFilter === cat ? 'ALL' : cat)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                      boqCatFilter === cat
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-blue-50 text-blue-800 hover:bg-blue-100'
+                    }`}
+                  >
+                    {cat} ({summary.boqRows.filter((r) => r.category === cat).length})
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
@@ -695,6 +728,38 @@ export const WeeklyTrackingView: React.FC<WeeklyTrackingViewProps> = ({ project,
               ))}
             </div>
 
+            {/* Category Filter Pills for BOQ Progress */}
+            {Array.from(new Set(summary.boqRows.map((r) => r.category))).length > 1 && (
+              <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-slate-500">กรองหมวดหมู่:</span>
+                <button
+                  type="button"
+                  onClick={() => setBoqCatFilter('ALL')}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                    boqCatFilter === 'ALL'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  ทั้งหมด ({summary.boqRows.length})
+                </button>
+                {Array.from(new Set(summary.boqRows.map((r) => r.category))).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setBoqCatFilter(boqCatFilter === cat ? 'ALL' : cat)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                      boqCatFilter === cat
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-blue-50 text-blue-800 hover:bg-blue-100'
+                    }`}
+                  >
+                    {cat} ({summary.boqRows.filter((r) => r.category === cat).length})
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
@@ -716,6 +781,7 @@ export const WeeklyTrackingView: React.FC<WeeklyTrackingViewProps> = ({ project,
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {summary.boqRows.map((row, idx) => {
+                    if (boqCatFilter !== 'ALL' && row.category !== boqCatFilter) return null;
                     const boqMeta = project.boqItems.find((b) => b.id === row.id);
                     const hasQty = boqMeta?.quantity !== undefined && boqMeta.quantity > 0;
                     const unitLabel = hasQty ? boqMeta!.unit || 'หน่วย' : '%';
@@ -735,11 +801,16 @@ export const WeeklyTrackingView: React.FC<WeeklyTrackingViewProps> = ({ project,
                       </td>
                       <td className="px-3 py-2.5 font-medium text-slate-800">
                         <div>{row.name}</div>
-                        {hasQty && (
-                          <div className="text-[11px] text-slate-400">
-                            ปริมาณรวม {boqMeta!.quantity!.toLocaleString('th-TH')} {unitLabel}
-                          </div>
-                        )}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">
+                            {row.category}
+                          </span>
+                          {hasQty && (
+                            <span className="text-slate-400">
+                              ปริมาณรวม {boqMeta!.quantity!.toLocaleString('th-TH')} {unitLabel}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-2 py-2.5 text-right text-slate-600">
                         {formatPercent(row.weightPercent)}%

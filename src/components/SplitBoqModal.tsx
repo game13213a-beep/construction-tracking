@@ -107,6 +107,7 @@ export const SplitBoqModal: React.FC<SplitBoqModalProps> = ({
       .map((r, idx) => ({
         id: `boq-split-${Date.now()}-${idx}`,
         name: `${cleanBaseName} (งวดที่ ${r.installmentNo} - ${formatQty(r.quantity)} ${unit})`,
+        category: item.category,
         amount: Math.round(r.amount * 100) / 100,
         quantity: Math.round(r.quantity * 100) / 100,
         unit,

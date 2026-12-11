@@ -66,7 +66,7 @@ function createInitialDb() {
       {
         id: 'user-engineer1',
         username: 'engineer1',
-        fullName: 'นายนิธิพันธ์ ประเสริฐศรี',
+        fullName: 'ผู้ควบคุมงาน 1',
         position: 'ผู้ควบคุมงาน',
         role: 'user',
         passwordHash: hashPassword('1234'),
@@ -75,7 +75,7 @@ function createInitialDb() {
       {
         id: 'user-admin',
         username: 'admin',
-        fullName: 'นายธราเทพ ทองเบ้า',
+        fullName: 'ผู้ดูแลระบบ (ผอ.กองช่าง)',
         position: 'ผู้อำนวยการกองช่าง',
         role: 'admin',
         passwordHash: hashPassword('1234'),

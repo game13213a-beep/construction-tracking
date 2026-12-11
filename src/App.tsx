@@ -131,24 +131,14 @@ export function App() {
       try {
         let list = await apiGetProjects(scope);
 
-        // If user has no projects yet in 'mine' scope, seed a starter project owned by them
+        // If user has no projects yet in 'mine' scope, create a clean blank project ready to fill
         if (list.length === 0 && scope === 'mine') {
-          let starter: OwnedProjectData;
-          if (currentUser.username === 'engineer1') {
-            starter = {
-              ...createDefaultProject(),
-              id: `proj-demo-${currentUser.id}`,
-              ownerId: currentUser.id,
-              ownerName: currentUser.fullName,
-            };
-          } else {
-            const beYear = new Date().getFullYear() + 543;
-            starter = buildFreshProjectForUser(
-              currentUser,
-              `โครงการของ ${currentUser.fullName}`,
-              `1/${beYear}`
-            );
-          }
+          const beYear = new Date().getFullYear() + 543;
+          const starter = buildFreshProjectForUser(
+            currentUser,
+            'โครงการก่อสร้างใหม่',
+            `1/${beYear}`
+          );
           await apiSaveProject(starter);
           list = [starter];
         }

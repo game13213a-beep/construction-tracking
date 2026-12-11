@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   CalendarClock,
@@ -22,7 +22,34 @@ interface DashboardViewProps {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ project, onNavigate }) => {
+  const [boqViewMode, setBoqViewMode] = useState<'category' | 'items'>('category');
   const m = getLatestProjectMetrics(project);
+
+  // Aggregate BOQ progress by construction category
+  const categoryProgress = m.latest
+    ? Array.from(
+        m.latest.boqRows.reduce((map, row) => {
+          const cat = row.category || 'งานทั่วไป';
+          const cur = map.get(cat) || {
+            name: cat,
+            count: 0,
+            amount: 0,
+            weightPercent: 0,
+            cumProjectPercent: 0,
+          };
+          cur.count += 1;
+          cur.amount += row.amount;
+          cur.weightPercent += row.weightPercent;
+          cur.cumProjectPercent += row.cumProjectPercent;
+          map.set(cat, cur);
+          return map;
+        }, new Map<string, { name: string; count: number; amount: number; weightPercent: number; cumProjectPercent: number }>())
+      ).map(([, v]) => ({
+        ...v,
+        catCompletionPercent:
+          v.weightPercent > 0 ? Math.min(100, (v.cumProjectPercent / v.weightPercent) * 100) : 0,
+      }))
+    : [];
   const isBehind = m.variancePercent < -0.01;
   const isSeverelyBehind = m.variancePercent <= -10;
   const readyInstallments = m.installmentSummaries.filter((i) => i.readyToDeliver);
@@ -532,45 +559,90 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ project, onNavigat
 
         {/* BOQ Progress Breakdown */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Layers className="h-5 w-5 text-blue-600" />
               <h3 className="font-heading text-base font-bold text-slate-900">
-                ความคืบหน้าแยกตามหมวดงาน (BOQ)
+                ความคืบหน้าแยกตามหมวดหมู่ (BOQ)
               </h3>
             </div>
-            <button
-              onClick={() => onNavigate('info')}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700"
-            >
-              แก้ไขรายการ
-            </button>
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+              <button
+                onClick={() => setBoqViewMode('category')}
+                className={`rounded-md px-2 py-1 ${
+                  boqViewMode === 'category' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                ตามหมวดหมู่
+              </button>
+              <button
+                onClick={() => setBoqViewMode('items')}
+                className={`rounded-md px-2 py-1 ${
+                  boqViewMode === 'items' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                ทุกรายการ
+              </button>
+            </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="max-h-72 space-y-4 overflow-y-auto pr-1">
             {m.latest ? (
-              m.latest.boqRows.map((row, idx) => (
-                <div key={row.id} className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2 text-xs">
-                    <span className="font-medium text-slate-800">
-                      {idx + 1}. {row.name}
-                    </span>
-                    <span className="shrink-0 font-bold text-blue-700">
-                      {formatPercent(row.cumItemPercent)}%
-                    </span>
+              boqViewMode === 'category' ? (
+                categoryProgress.map((cat, idx) => (
+                  <div key={cat.name} className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-800">
+                        หมวด {idx + 1}: {cat.name}{' '}
+                        <span className="font-normal text-slate-500">({cat.count} รายการ)</span>
+                      </span>
+                      <span className="shrink-0 font-bold text-blue-700">
+                        {formatPercent(cat.catCompletionPercent)}%
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          cat.catCompletionPercent >= 99.9 ? 'bg-emerald-500' : 'bg-blue-600'
+                        }`}
+                        style={{ width: `${Math.min(100, cat.catCompletionPercent)}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[11px] text-slate-500">
+                      <span>
+                        สัดส่วน {formatPercent(cat.weightPercent)}% ({formatCurrency(cat.amount)} บ.)
+                      </span>
+                      <span>ผลงานรวม {formatPercent(cat.cumProjectPercent)}%</span>
+                    </div>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-blue-600 transition-all"
-                      style={{ width: `${Math.min(100, row.cumItemPercent)}%` }}
-                    />
+                ))
+              ) : (
+                m.latest.boqRows.map((row, idx) => (
+                  <div key={row.id} className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2 text-xs">
+                      <span className="font-medium text-slate-800">
+                        {idx + 1}. {row.name}
+                        <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                          {row.category}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-bold text-blue-700">
+                        {formatPercent(row.cumItemPercent)}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-blue-600 transition-all"
+                        style={{ width: `${Math.min(100, row.cumItemPercent)}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[11px] text-slate-500">
+                      <span>สัดส่วนงาน {formatPercent(row.weightPercent)}% ({formatCurrency(row.amount)} บ.)</span>
+                      <span>คิดเป็นผลงานรวม {formatPercent(row.cumProjectPercent)}%</span>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-[11px] text-slate-500">
-                    <span>สัดส่วนงาน {formatPercent(row.weightPercent)}% ({formatCurrency(row.amount)} บ.)</span>
-                    <span>คิดเป็นผลงานรวม {formatPercent(row.cumProjectPercent)}%</span>
-                  </div>
-                </div>
-              ))
+                ))
+              )
             ) : (
               <p className="py-8 text-center text-sm text-slate-400">ยังไม่มีข้อมูลการบันทึกรายสัปดาห์</p>
             )}
